@@ -6,10 +6,11 @@ Prototipo web del trabajo final de TIG (Especialización en Análisis Espacial, 
 - La finca se registra una sola vez (lindero en shapefile .zip, KML/KMZ, GeoJSON o dibujado) y la usan dos módulos.
 - Módulo 1, vigor y temperatura: temperatura del aire y del suelo, heladas, lluvia y balance hídrico (Open-Meteo). Mapas del círculo con menú de capas (temperatura de superficie Landsat, lluvia 30 días Open-Meteo, NDVI y NDMI Sentinel-2) desde Microsoft Planetary Computer (`js/satelite.js`); las series de tiempo siguen en Google Earth Engine (`gee/`).
 - Módulo 2, amenaza de inundación: modelo hidráulico 2D sobre el relieve del círculo de análisis, con escenarios de lluvia (pronóstico 16 días o tormenta personalizada) y suelo; tabla de referencia con la lluvia ERA5 de las temporadas La Niña en la finca (botón «Probar»). El motor aún acepta crecida del río, pero la interfaz ya no la ofrece.
+- Pestaña 4, reporte: resume las otras pestañas en lenguaje sencillo para el agricultor, con mapas compuestos en lienzo (imagen Esri + capa + lindero), gráficos y tablas, y se descarga en PDF (jsPDF, armado en el navegador). Al abrirla carga solo lo que falte (clima, 4 capas, tabla La Niña); la simulación no corre sola. No es un «mensaje al agricultor» (se quitó a propósito).
 - En Colombia El Niño trae sequía y heladas; La Niña y las temporadas de lluvias traen inundaciones.
 
 ## Cómo correrlo
-- Sin compilación: HTML, CSS y JavaScript plano. Librerías por CDN (MapLibre GL 4.7.1, JSZip, proj4).
+- Sin compilación: HTML, CSS y JavaScript plano. Librerías por CDN (MapLibre GL 4.7.1, JSZip, proj4, jsPDF 2.5.2).
 - `index.html` es la portada (video de dron); la aplicación está en `app.html`. Abrir `index.html` o servir la carpeta: `python -m http.server 8000` → http://localhost:8000
 - Necesita internet: OpenFreeMap (mapa), Esri World Imagery, AWS Terrain Tiles (Terrarium), Open-Meteo, Microsoft Planetary Computer (STAC y recortes de Sentinel-2/Landsat).
 
@@ -21,6 +22,7 @@ Prototipo web del trabajo final de TIG (Especialización en Análisis Espacial, 
 - `js/clima.js`: clima y alertas del módulo 1.
 - `js/satelite.js`: capas satelitales del módulo 1 (búsqueda de la escena más despejada, recorte al círculo, colores, leyendas, promedio de la finca).
 - `js/app.js`: mapa, pestañas, registro de la finca, gráficos SVG con su texto de lectura.
+- `js/reporte.js`: pestaña 4; arma el reporte como lista de bloques que se dibuja en HTML (vista) y con jsPDF (archivo). Las fuentes estándar del PDF solo traen Windows-1252: `pdfTxt` cambia los demás caracteres.
 - `datos/`: finca de ejemplo en shapefile (9377, 3116, UTM 18N) para probar la carga.
 
 ## Convenciones

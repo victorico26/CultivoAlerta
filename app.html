@@ -19,6 +19,7 @@
     <button class="pestana activa" data-tab="finca" role="tab">1 · Mi finca</button>
     <button class="pestana" data-tab="vigor" role="tab" disabled>2 · Vigor y temperatura</button>
     <button class="pestana" data-tab="inundacion" role="tab" disabled>3 · Amenaza de inundación</button>
+    <button class="pestana" data-tab="reporte" role="tab" disabled>4 · Reporte</button>
   </nav>
 </header>
 
@@ -149,6 +150,18 @@
         <p class="mini" id="res-datos"></p>
       </div>
     </section>
+    <!-- ============ 4. REPORTE ============ -->
+    <section class="seccion" id="tab-reporte">
+      <h2>Reporte de tu finca</h2>
+      <p class="ayuda">Reúne en un solo documento lo que muestran las otras pestañas, explicado en palabras sencillas, con los mapas y gráficos que tengas cargados en este momento. Lo puedes guardar en PDF para imprimirlo o compartirlo.</p>
+      <h3>Qué incluye</h3>
+      <ul class="rep-estado" id="rep-estado"></ul>
+      <p class="mini" id="rep-avance" hidden></p>
+      <button class="prim ancho" id="btn-pdf">Descargar el reporte en PDF</button>
+      <button class="sec ancho" id="btn-rep-actualizar">Actualizar el reporte</button>
+      <p class="mini">Al abrir esta pestaña se cargan solos el clima, las cuatro capas satelitales y la tabla de La Niña si aún no los habías abierto. La simulación de inundación no corre sola: si quieres que salga en el reporte, córrela en la pestaña 3 con el escenario que te interese y vuelve aquí.</p>
+      <p class="mini">El PDF se arma en tu computador; la finca no se envía a ningún servidor.</p>
+    </section>
     <footer class="creditos">
       Relieve: AWS Terrain Tiles (SRTM). Mapa: © OpenStreetMap, OpenFreeMap. Imagen: Esri World Imagery. Clima: Open-Meteo (ERA5, pronósticos). Sentinel‑2 y Landsat: Copernicus/ESA, USGS/NASA vía Microsoft Planetary Computer. Motor hidráulico y maqueta 3D adaptados, con permiso, del observatorio de <a href="https://github.com/diamedego/Mapa-de-riesgo-super-ni-o" target="_blank" rel="noopener">Diamela Dego</a>. Herramienta orientativa: ante una emergencia siga las indicaciones de la UNGRD, el IDEAM y la CAR.
     </footer>
@@ -156,6 +169,7 @@
 
   <div class="mapa-cont">
     <div id="mapa"></div>
+    <div class="reporte-hoja" id="reporte-hoja" hidden><article class="hoja" id="reporte"></article></div>
     <div class="controles-mapa">
       <button id="btn-base" class="chip activo">Satélite</button>
       <button id="btn-3d" class="chip" disabled title="Registra la finca para ver la maqueta">Maqueta 3D</button>
@@ -184,6 +198,7 @@
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/proj4@2.11.0/dist/proj4.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="js/geo.js"></script>
 <script src="js/hidraulica.js"></script>
 <script src="js/inundacion.js"></script>
@@ -192,5 +207,6 @@
 <script src="js/satelite.js"></script>
 <script src="js/finca_ejemplo.js"></script>
 <script src="js/app.js"></script>
+<script src="js/reporte.js"></script>
 </body>
 </html>

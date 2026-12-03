@@ -57,6 +57,8 @@ $("btn-3d").onclick = () => (maqueta ? cerrarMaquetaUI() : abrirMaquetaUI());
 function irA(tab) {
   document.querySelectorAll(".pestana").forEach((b) => b.classList.toggle("activa", b.dataset.tab === tab));
   document.querySelectorAll(".seccion").forEach((s) => s.classList.toggle("activa", s.id === `tab-${tab}`));
+  $("reporte-hoja").hidden = tab !== "reporte";
+  if (tab === "reporte" && finca) abrirReporte();
   if (tab === "vigor" && finca) cargarClima();
   $("menu-sat").hidden = !(tab === "vigor" && finca);
   if (tab === "vigor" && finca) {
@@ -290,22 +292,30 @@ async function elegirCapaSat(clave) {
   document.querySelectorAll("#menu-sat button").forEach((b) => b.classList.toggle("activo", b.dataset.capa === clave));
   const turno = ++satTurno;
   if (!clave || !circ) { ocultarCapaSat(); capaMaqueta(null); $("leyenda-sat").hidden = true; return; }
-  const ck = `${circ.centro.join()}|${circ.km}|${finca.properties.nombre}`;
-  if (satCache.ck !== ck) { satCache = { ck }; $("sat-resumen").innerHTML = ""; }
   const capa = CAPAS_SAT[clave], ley = $("leyenda-sat");
   ley.hidden = false;
   const avance = (t) => { if (satTurno === turno) ley.innerHTML = `<b>${capa.titulo}</b><div class="cargando">${t}</div>`; };
-  if (!satCache[clave]) {
-    ocultarCapaSat(); avance("Preparando…");
-    satCache[clave] = (clave === "lluvia" ? capaLluvia(circ.centro, circ.km, finca, avance) : capaSatelital(clave, circ.centro, circ.km, finca, avance))
-      .catch((e) => { delete satCache[clave]; throw e; });
-  } else if (!satCache[clave].listo) { ocultarCapaSat(); avance("Cargando…"); }
+  const previa = satCache.ck === claveSat() ? satCache[clave] : null;
+  if (!previa?.listo) { ocultarCapaSat(); avance(previa ? "Cargando…" : "Preparando…"); }
   let r;
-  try { r = await satCache[clave]; if (satCache[clave]) { satCache[clave].listo = true; satCache[clave].valor = r; } }
+  try { r = await obtenerCapaSat(clave, avance); }
   catch (e) { console.error(e); if (satTurno === turno) ley.innerHTML = `<b>${capa.titulo}</b><p class="aviso error">${e.message}</p>`; return; }
-  pintarResumenSat();
   if (satTurno !== turno || !$("tab-vigor").classList.contains("activa")) return;
   mostrarCapaSat(r); pintarLeyendaSat(capa, r); capaMaqueta(r);
+}
+// Una capa del círculo, descargada una sola vez y compartida por el mapa, la maqueta y el reporte
+const claveSat = () => `${circ.centro.join()}|${circ.km}|${finca.properties.nombre}`;
+function obtenerCapaSat(clave, avance) {
+  const ck = claveSat();
+  if (satCache.ck !== ck) { satCache = { ck }; $("sat-resumen").innerHTML = ""; }
+  if (!satCache[clave]) {
+    const cache = satCache;
+    const p = (clave === "lluvia" ? capaLluvia(circ.centro, circ.km, finca, avance) : capaSatelital(clave, circ.centro, circ.km, finca, avance))
+      .then((r) => { p.listo = true; p.valor = r; if (satCache === cache) pintarResumenSat(); return r; })
+      .catch((e) => { if (cache[clave] === p) delete cache[clave]; throw e; });
+    satCache[clave] = p;
+  }
+  return satCache[clave];
 }
 function pintarLeyendaSat(capa, r) {
   const p = capa.paleta, v0 = p[0][0], v1 = p[p.length - 1][0], pct = (v) => (((v - v0) / (v1 - v0)) * 100).toFixed(1);
@@ -381,14 +391,17 @@ $("btn-simular").onclick = async () => {
   } catch (e) { console.error(e); avisoSim(e.message, true); btn.disabled = false; $("progreso").hidden = true; }
 };
 
+const TITULOS_NIVEL = { alta: "Amenaza alta para tu finca", media: "Amenaza media para tu finca", baja: "Amenaza baja para tu finca", sin: "Tu finca no se inunda con este escenario" };
+const RECO_NIVEL = { alta: "Saque animales, maquinaria e insumos de los bajos; limpie zanjas y drenajes; si puede, adelante la cosecha de los lotes bajos.",
+  media: "Limpie zanjas y drenajes y evite dejar maquinaria o insumos en los bajos señalados.",
+  baja: "Riesgo bajo: revise que los drenajes de los bajos estén despejados.", sin: "Sin acciones necesarias con este escenario." };
 function mostrarResultado(M) {
   const R = M.resumen, esc = M.esc, p = finca.properties;
   $("resultado").hidden = false; $("leyenda").hidden = false;
-  const titulos = { alta: "Amenaza alta para tu finca", media: "Amenaza media para tu finca", baja: "Amenaza baja para tu finca", sin: "Tu finca no se inunda con este escenario" };
   const total = esc.total * (M.par.factor ?? 1);
   const fechas = esc.inicio && esc.tipo === "nina" ? ` · ${new Date(esc.inicio).toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" })}` : "";
   $("res-nivel").className = `nivel ${R.nivel}`;
-  $("res-nivel").innerHTML = `${titulos[R.nivel]}<small>${esc.titulo}: ${fmt(total, 0)} mm${fechas}</small>`;
+  $("res-nivel").innerHTML = `${TITULOS_NIVEL[R.nivel]}<small>${esc.titulo}: ${fmt(total, 0)} mm${fechas}</small>`;
   const kpi = (t, v, sub = "") => `<div class="kpi"><span>${t}</span><b>${v}</b><small>${sub}</small></div>`;
   $("res-kpis").innerHTML = [
     kpi("Finca con agua (pico)", `${fmt(R.haPico, R.haPico < 10 ? 2 : 1)} ha`, `${fmt(R.pctPico, 0)} % de ${fmt(p.areaHa, 1)} ha · más de 10 cm`),
@@ -400,10 +413,7 @@ function mostrarResultado(M) {
   const h = $("hora"); h.max = M.stats.length - 1; M.hora = R.pico;
   $("ver-max").checked = false;
   irAHora(R.pico);
-  const reco = { alta: "Saque animales, maquinaria e insumos de los bajos; limpie zanjas y drenajes; si puede, adelante la cosecha de los lotes bajos.",
-    media: "Limpie zanjas y drenajes y evite dejar maquinaria o insumos en los bajos señalados.",
-    baja: "Riesgo bajo: revise que los drenajes de los bajos estén despejados.", sin: "Sin acciones necesarias con este escenario." };
-  $("res-reco").textContent = reco[R.nivel];
+  $("res-reco").textContent = RECO_NIVEL[R.nivel];
   const cu = M.cuenta, ll = cu.lluvia || 1;
   $("res-datos").textContent = `Grilla de ${M.d.nx} × ${M.d.ny} celdas de ${fmt(M.d.dx, 0)} m · relieve SRTM ~30 m · ${M.d.resumen.hayRio ? "río del mapa dentro del círculo" : "sin río del mapa en el círculo"} · suelo ${M.par.suelo.nombre.toLowerCase()} · humedad inicial ${fmt((M.par.theta0 / M.par.suelo.thetaS) * 100, 0)} % de saturación. `
     + `Balance del agua de lluvia: ${fmt((100 * cu.infiltrada) / ll, 0)} % se infiltró, ${fmt((100 * cu.evaporada) / ll, 0)} % se evaporó, ${fmt((100 * Math.max(0, cu.salida)) / ll, 0)} % salió del área y ${fmt((100 * cu.superficie) / ll, 0)} % quedó en superficie. Fuente de la lluvia: ${esc.fuente}.`;
@@ -424,8 +434,11 @@ let tablaNina = null;
 async function cargarTablaNina() {
   if (!circ) return;
   const clave = circ.centro.map((v) => v.toFixed(3)).join();
-  if (tablaNina?.clave === clave) return;
+  if (tablaNina?.clave === clave) return tablaNina.promesa;
   tablaNina = { clave };
+  return (tablaNina.promesa = llenarTablaNina(clave));
+}
+async function llenarTablaNina(clave) {
   $("tabla-nina").innerHTML = '<p class="mini">Cargando la lluvia de esas temporadas…</p>';
   try {
     const filas = await Promise.all(Object.entries(NINAS).map(async ([k, T]) => ({ k, T, ...(await lluviaTemporada(circ.centro, T)) })));
