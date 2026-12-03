@@ -173,15 +173,15 @@ async function capaLluvia(centro, km, finca, avance) {
 function armarImagen(capa, im, caja, centro, km, finca) {
   const { w, h, val } = im, { enCirc, enFinca } = geometriaPixeles(caja, w, h, centro, km, finca);
   // Estadísticas sobre los píxeles originales del satélite
-  let sF = 0, nF = 0, nC = 0, tC = 0, min = Infinity, max = -Infinity;
+  let sF = 0, nF = 0, nC = 0, tC = 0, sC = 0, min = Infinity, max = -Infinity, minF = Infinity, maxF = -Infinity;
   const cuentaClases = capa.clases.map(() => 0);
   for (let k = 0; k < w * h; k++) {
     if (!enCirc[k]) continue;
     tC++;
     const v = val[k];
     if (v === SIN_DATO || !Number.isFinite(v)) continue;
-    nC++; min = Math.min(min, v); max = Math.max(max, v);
-    if (enFinca[k]) { sF += v; nF++; cuentaClases[capa.clases.findIndex(([a, c]) => v >= a && v < c)]++; }
+    nC++; sC += v; min = Math.min(min, v); max = Math.max(max, v);
+    if (enFinca[k]) { sF += v; nF++; minF = Math.min(minF, v); maxF = Math.max(maxF, v); cuentaClases[capa.clases.findIndex(([a, c]) => v >= a && v < c)]++; }
   }
   // Imagen de salida más fina que el satélite (cada píxel se repite) para que el borde del círculo quede liso
   // y para no entregarle a MapLibre texturas chicas de lado potencia de 2, que con «nearest» se ven negras
@@ -199,7 +199,7 @@ function armarImagen(capa, im, caja, centro, km, finca) {
   const [o, s, e, n] = caja;
   return {
     url: cv.toDataURL("image/png"), lienzo: cv, coordenadas: [[o, n], [e, n], [e, s], [o, s]],
-    mediaFinca: nF ? sF / nF : null, min, max,
+    mediaFinca: nF ? sF / nF : null, min, max, mediaCirculo: nC ? sC / nC : null, minF: nF ? minF : null, maxF: nF ? maxF : null,
     nubes: tC ? 1 - nC / tC : 0, clasesFinca: nF ? cuentaClases.map((c) => c / nF) : null,
   };
 }

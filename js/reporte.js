@@ -7,7 +7,6 @@
 
 let reporte = null, reporteTurno = 0, completando = null;
 const repErrores = {};
-const HA_FANEGADA = 0.64;   // en la Sabana de Bogotá se habla en fanegadas (6.400 m²)
 const COLOR_NIVEL = { alta: "#c0392b", media: "#e08a00", baja: "#2f7a47", ok: "#2f7a47", sin: "#4d6b58", info: "#12a4c8" };
 
 // ===================== Al abrir la pestaña =====================
@@ -97,11 +96,11 @@ async function armarReporte() {
   B.push({ t: "h2", texto: "Resumen en pocas palabras" }, { t: "resumen", items: res });
 
   // ---- 1. Finca ----
-  const fan = p.areaHa / HA_FANEGADA;
+  const km2 = p.areaHa / 100;
   B.push({ t: "h2", texto: "1. Tu finca" },
-    { t: "p", texto: `La finca **${p.nombre}** tiene un área de **${fmt(p.areaHa, p.areaHa < 10 ? 2 : 1)} hectáreas** (unas ${fmt(fan, fan < 10 ? 1 : 0)} fanegadas) y un lindero de ${fmt(p.perimKm, 2)} km. ${p.lotes > 1 ? `Está formada por ${p.lotes} lotes separados.` : "Es un solo lote."} Su centro está en la latitud ${fmt(circ.centro[1], 4)} y la longitud ${fmt(circ.centro[0], 4)}.` },
+    { t: "p", texto: `La finca **${p.nombre}** tiene un área de **${fmt(p.areaHa, p.areaHa < 10 ? 2 : 1)} hectáreas** (${fmt(km2, km2 < 1 ? 3 : 2)} km²) y un lindero de ${fmt(p.perimKm, 2)} km. ${p.lotes > 1 ? `Está formada por ${p.lotes} lotes separados.` : "Es un solo lote."} Su centro está en la latitud ${fmt(circ.centro[1], 4)} y la longitud ${fmt(circ.centro[0], 4)}.` },
     { t: "p", texto: `Para todos los análisis se usa un **círculo de ${fmt(circ.km, 2)} km de radio** alrededor de la finca, porque lo que pasa en los terrenos vecinos también la afecta: el agua que baja de las lomas cercanas llega a los bajos de la finca, y el clima de la zona es el mismo.` });
-  if (base) B.push({ t: "mapa", img: await componerMapa(base), pie: "Lindero de la finca (amarillo) y círculo de análisis (azul punteado) sobre imagen satelital.", lado: [
+  if (base) B.push({ t: "mapa", img: await componerMapa(base), lado: [
     { color: "#f2b705", texto: "Lindero de la finca" }, { color: "#12a4c8", texto: "Círculo de análisis" },
     { texto: `Archivo: ${p.formato}` }, { texto: `Sistema de referencia: ${CRS[p.crs]?.nombre ?? p.crs}` }] });
 
@@ -123,9 +122,11 @@ async function armarReporte() {
       { t: "h3", texto: "Alertas de los próximos 7 días" }, { t: "alertas", items: cl.alertas });
     B.push({ t: "h3", texto: "Temperatura mínima y máxima" },
       { t: "img", src: await graficoPng(graficoTemperatura, cl.dias), proporcion: 206 / 380 },
+      ...textoTemperatura(cl).map((texto) => ({ t: "p", texto })),
       { t: "nota", texto: "Cómo leerlo: cada punto es un día. La línea roja es lo más caliente del día y la azul, lo más frío de la madrugada. La línea morada punteada es la temperatura en la superficie del suelo, donde se forma primero la helada. Si la azul o la morada bajan a las rayas de 3 °C o 0 °C, hay riesgo de helada esa noche. A la derecha de la línea verde (hoy) está el pronóstico." },
       { t: "h3", texto: "Lluvia y agua que pierde el cultivo" },
       { t: "img", src: await graficoPng(graficoLluvia, cl.dias), proporcion: 150 / 380 },
+      ...textoLluvia(cl).map((texto) => ({ t: "p", texto })),
       { t: "nota", texto: "Cómo leerlo: cada barra azul es la lluvia de un día (las claras son pronóstico). La línea naranja es la evapotranspiración, el agua que el suelo y las plantas pierden por el sol y el viento. Si por muchos días las barras quedan por debajo de la línea, el suelo se seca y puede hacer falta riego; si la superan seguido, sobra agua y hay que revisar drenajes. 1 mm de lluvia es 1 litro de agua por metro cuadrado." });
   } else B.push({ t: "pendiente", texto: repErrores.clima ? `No se pudo cargar el clima: ${repErrores.clima}` : "El clima se está cargando. Vuelve a abrir el reporte en un momento." });
 
@@ -148,7 +149,8 @@ async function armarReporte() {
     });
     if (r.clasesFinca) lado.push({ texto: "El porcentaje es la parte de la finca en cada color.", chico: true });
     B.push({ t: "mapa", img: base ? await componerMapa(base, { lienzo: r.lienzo, coordenadas: r.coordenadas }) : r.url, lado, paleta: capa.paleta, unidad: capa.unidad, decimales: capa.decimales },
-      { t: "p", texto: `${capa.texto}${fraseClases(capa, r)}` },
+      { t: "p", texto: capa.texto },
+      { t: "p", texto: textoSatelite(k, capa, r) },
       { t: "nota", texto: `Fuente: ${capa.fuente}. Valores en el círculo: de ${conU(capa, r.min)} a ${conU(capa, r.max)}.` });
   }
 
@@ -170,8 +172,10 @@ async function armarReporte() {
       { texto: "**Profundidad máxima del agua**" },
       ...[["#e1f0f8", "3 a 10 cm: charcos"], ["#8cc4ec", "10 a 30 cm"], ["#408cd6", "30 a 60 cm"], ["#2458b2", "60 cm a 1 m"], ["#223484", "1 a 2 m"], ["#1a1d52", "Más de 2 m"]].map(([c, t]) => ({ color: c, texto: t })),
       { color: "#f2b705", texto: "Lindero de la finca" }] });
+    B.push({ t: "p", texto: textoMapaAgua(M) });
     B.push({ t: "h3", texto: "Lluvia y agua en la finca, hora por hora" },
       { t: "img", src: await graficoPng(graficoSimulacion, M, R.pico), proporcion: 160 / 380 },
+      { t: "p", texto: textoGraficoAgua(M) },
       { t: "nota", texto: "Cómo leerlo: se lee de izquierda a derecha, una columna por hora. Las barras celestes que cuelgan de arriba son la lluvia de cada hora. La zona azul que sube desde abajo son las hectáreas de la finca con más de 10 cm de agua. El agua suele seguir subiendo un rato después de que para la lluvia, porque baja de los terrenos vecinos. La línea verde marca la hora en que hubo más agua." },
       { t: "h3", texto: "Qué hacer" }, { t: "p", texto: RECO_NIVEL[R.nivel] },
       { t: "nota", texto: $("res-datos").textContent });
@@ -207,10 +211,136 @@ function fraseBalance(c) {
   if (b > 40) return `**Sobra agua en el suelo:** en el último mes llovió ${fmt(b, 0)} mm más de lo que el cultivo alcanza a usar (llovieron ${fmt(c.lluvia30, 0)} mm). Conviene revisar zanjas y drenajes.`;
   return `**Agua del suelo pareja:** en el último mes la lluvia (${fmt(c.lluvia30, 0)} mm) y el agua que pierde el cultivo estuvieron casi iguales.`;
 }
-function fraseClases(capa, r) {
-  if (!r.clasesFinca || capa.modelo) return "";
-  const i = r.clasesFinca.indexOf(Math.max(...r.clasesFinca));
-  return ` En esta imagen, la mayor parte de tu finca (${fmt(r.clasesFinca[i] * 100, 0)} %) está en «${minus(capa.clases[i][2])}».`;
+// ===================== Párrafos que explican cada gráfico y mapa con los datos cargados =====================
+const diaRep = (iso) => new Date(`${iso}T12:00:00-05:00`).toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Bogota" });
+const masAlto = (lista, k) => lista.reduce((a, d) => (d[k] != null && (a == null || d[k] > a[k]) ? d : a), null);
+const masBajo = (lista, k) => lista.reduce((a, d) => (d[k] != null && (a == null || d[k] < a[k]) ? d : a), null);
+const promedio = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+const listaY = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs.at(-1)}`);
+
+// Gráfico de temperatura: lo que pasó en el último mes y lo que viene
+function textoTemperatura(cl) {
+  const pas = cl.dias.filter((d) => d.pasado), fut = cl.dias.filter((d) => !d.pasado), out = [];
+  if (pas.length) {
+    const cal = masAlto(pas, "tmax"), fri = masBajo(pas, "tmin"), osc = promedio(pas.map((d) => d.tmax - d.tmin));
+    const riesgo = pas.filter((d) => d.tmin <= 3 || (d.sueloMin != null && d.sueloMin <= 0)).length, helo = pas.filter((d) => d.tmin <= 0).length;
+    out.push(`**Lo que pasó en el último mes.** En los últimos ${pas.length} días, las tardes llegaron hasta **${fmt(cal.tmax)} °C** (el día más caliente fue el ${diaRep(cal.dia)}) y las madrugadas bajaron hasta **${fmt(fri.tmin)} °C** (el ${diaRep(fri.dia)}). Cada día, entre la madrugada y la tarde, la temperatura cambió en promedio ${fmt(osc)} grados: es la franja amarilla del gráfico, típica de la Sabana, con días templados y noches frías. `
+      + (riesgo ? `Hubo **${riesgo} noche${riesgo > 1 ? "s" : ""} con riesgo de helada** (el aire en 3 °C o menos o el suelo en 0 °C)${helo ? `, y en ${helo} de ellas el aire bajó de 0 °C` : ""}.` : "Ninguna noche llegó a riesgo de helada."));
+  }
+  if (fut.length) {
+    const fri = masBajo(fut, "tmin"), maxs = fut.map((d) => d.tmax), mins = fut.map((d) => d.tmin);
+    const riesgo = fut.filter((d) => d.tmin <= 3 || (d.sueloMin != null && d.sueloMin <= 0));
+    const dif = promedio(maxs) - promedio(pas.map((d) => d.tmax));
+    let t = `**Lo que viene.** Para los próximos ${fut.length} días (la parte sombreada), el pronóstico muestra máximas de ${fmt(Math.min(...maxs))} a ${fmt(Math.max(...maxs))} °C y mínimas de ${fmt(Math.min(...mins))} a ${fmt(Math.max(...mins))} °C${Math.abs(dif) >= 1 ? `, tardes ${dif > 0 ? "más calientes" : "más frescas"} que las del último mes` : ""}. La noche más fría sería la del **${diaRep(fri.dia)}, con ${fmt(fri.tmin)} °C**. `;
+    t += riesgo.length ? `En total, **${riesgo.length} noche${riesgo.length > 1 ? "s" : ""}** del pronóstico tocan la zona de riesgo de helada: esas noches conviene regar al atardecer y cubrir lo más delicado.` : "Ninguna noche del pronóstico llega a la zona de helada.";
+    const suelo = masBajo(fut, "sueloMin");
+    if (suelo && suelo.sueloMin < suelo.tmin - 0.5) t += ` La línea morada muestra que el suelo se enfría más que el aire: el ${diaRep(suelo.dia)} baja a ${fmt(suelo.sueloMin)} °C, ${fmt(suelo.tmin - suelo.sueloMin)} grados por debajo del aire. Por eso la helada quema primero las hojas que están pegadas al suelo.`;
+    out.push(t);
+  }
+  return out;
+}
+
+// Gráfico de lluvia y evapotranspiración
+function textoLluvia(cl) {
+  const pas = cl.dias.filter((d) => d.pasado).slice(-30), fut = cl.dias.filter((d) => !d.pasado), out = [];
+  if (pas.length) {
+    const conLluvia = pas.filter((d) => d.lluvia >= 1).length, top = masAlto(pas, "lluvia"), et = cl.et030;
+    let racha = 0, r = 0;
+    for (const d of pas) { r = d.lluvia < 1 ? r + 1 : 0; racha = Math.max(racha, r); }
+    let t = `**El último mes.** En los últimos 30 días llovió en **${conLluvia} día${conLluvia === 1 ? "" : "s"}** (1 mm o más) y en total cayeron **${fmt(cl.lluvia30, 0)} mm**, o sea ${fmt(cl.lluvia30, 0)} litros por metro cuadrado.${top?.lluvia >= 1 ? ` El aguacero más fuerte fue el ${diaRep(top.dia)}, con ${fmt(top.lluvia, 0)} mm.` : ""} En ese mismo tiempo, el sol y el viento sacaron del suelo y de las plantas unos **${fmt(et, 0)} mm** (la línea naranja, unos ${fmt(et / pas.length)} mm por día). `;
+    t += cl.lluvia30 < et * 0.8 ? "Como llovió menos de lo que se perdió, el suelo terminó el mes más seco de lo que empezó." : cl.lluvia30 > et * 1.2 ? "Como llovió más de lo que se perdió, el suelo terminó el mes húmedo y con agua de sobra." : "La lluvia alcanzó, más o menos, para reponer lo que se perdió.";
+    if (racha >= 5) t += ` La racha más larga sin lluvia fue de ${racha} días seguidos.`;
+    out.push(t);
+  }
+  if (fut.length) {
+    const total = fut.reduce((a, d) => a + d.lluvia, 0), etF = fut.reduce((a, d) => a + d.et0, 0), dias = fut.filter((d) => d.lluvia >= 1).length, top = masAlto(fut, "lluvia");
+    let t = `**Lo que viene.** Para los próximos ${fut.length} días (barras claras) se pronostican **${fmt(total, 0)} mm** repartidos en ${dias} día${dias === 1 ? "" : "s"} con lluvia${top?.lluvia >= 5 ? `; el día más lluvioso sería el ${diaRep(top.dia)}, con ${fmt(top.lluvia, 0)} mm` : ""}. `;
+    t += total > etF * 1.2 ? `Es más agua de la que el cultivo alcanza a usar en ese tiempo (unos ${fmt(etF, 0)} mm): vigile drenajes y encharcamientos.`
+      : total < etF * 0.5 ? `Es poca agua frente a lo que pierde el cultivo en ese tiempo (unos ${fmt(etF, 0)} mm): si no llueve más de lo pronosticado, puede hacer falta riego.`
+      : `Es parecido a lo que el cultivo pierde en ese tiempo (unos ${fmt(etF, 0)} mm), así que el suelo no debería secarse ni encharcarse mucho.`;
+    out.push(t);
+  }
+  return out;
+}
+
+// Mapas satelitales: valor de la finca, cómo se reparte, comparación con el entorno y qué hacer
+const SAT_TEXTOS = {
+  ndvi: { dif: 0.05, rango: 0.3, mas: "sus plantas están más verdes y tupidas que las de los terrenos vecinos", menos: "sus plantas están menos verdes que las de los vecinos: puede ser un lote recién cosechado o sembrado, o con algún problema",
+    consejo: (v) => (v < 0.4 ? "Conviene recorrer los lotes más claros para ver si es cosecha reciente, plaga o falta de agua o abono." : v >= 0.6 ? "En general, el cultivo se ve en buen estado." : "Es un vigor intermedio, normal en cultivos jóvenes o pastos; vale la pena ver si sube o baja en las próximas imágenes.") },
+  ndmi: { dif: 0.05, rango: 0.25, mas: "sus plantas tienen más agua en las hojas que las del entorno", menos: "sus plantas tienen menos agua en las hojas que las del entorno",
+    consejo: (v) => (v < -0.1 ? "Las plantas muestran sed: revise el riego, sobre todo en las zonas café." : v > 0.3 ? "Hay mucha humedad: si además vienen lluvias, revise que no se encharque." : "Las plantas tienen agua suficiente por ahora.") },
+  temperatura: { dif: 1, rango: 5, mas: "su superficie está más caliente que el entorno (más suelo desnudo, techos o invernaderos, o menos agua)", menos: "su superficie está más fresca que el entorno, señal de más cobertura vegetal o más humedad",
+    consejo: (v) => (v >= 25 ? "Las partes calientes pierden agua más rápido: allí conviene regar temprano en la mañana y no dejar el suelo desnudo." : "Es una temperatura de superficie normal para la Sabana.") },
+  lluvia: { dif: 5, rango: 15, mas: "", menos: "", consejo: () => "" },
+};
+function textoSatelite(k, capa, r) {
+  const T = SAT_TEXTOS[k], u = (v) => conU(capa, v);
+  if (r.mediaFinca == null) return `**Qué muestra esta imagen.** Las nubes taparon la finca en esta imagen, así que no se puede decir cómo está. En el resto del círculo los valores van de ${u(r.min)} a ${u(r.max)}.`;
+  let t = `**Qué muestra este mapa.** En promedio, tu finca marca **${u(r.mediaFinca)}**, que corresponde a «${minus(claseDe(capa, r.mediaFinca))}». `;
+  if (r.clasesFinca) {
+    const partes = capa.clases.map(([, , txt], i) => [r.clasesFinca[i], txt]).filter(([p]) => p >= 0.01).sort((a, b) => b[0] - a[0]);
+    t += partes.length === 1 ? "Toda la finca cae en ese mismo color. " : `Por colores, la finca se reparte así: ${listaY(partes.map(([p, txt]) => `${fmt(p * 100, 0)} % en «${minus(txt)}»`))}. `;
+  }
+  if (k === "lluvia") {
+    t += `En el círculo, la lluvia del mes fue de ${u(r.min)} a ${u(r.max)}: casi igual en toda la zona, porque los modelos del tiempo trabajan con celdas de varios kilómetros. Sirve para saber que fue un mes ${r.mediaFinca < 50 ? "seco" : r.mediaFinca < 100 ? "con lluvia moderada" : r.mediaFinca < 200 ? "lluvioso" : "muy lluvioso, con el suelo probablemente saturado"}.`;
+    return t;
+  }
+  if (r.mediaCirculo != null) {
+    const d = r.mediaFinca - r.mediaCirculo;
+    t += Math.abs(d) < T.dif ? `Está parecida a su entorno (el círculo promedia ${u(r.mediaCirculo)}). ` : `Comparada con el entorno (el círculo promedia ${u(r.mediaCirculo)}), ${d > 0 ? T.mas : T.menos}. `;
+  }
+  if (r.minF != null) t += r.maxF - r.minF > T.rango ? `Dentro de la finca los valores van de ${u(r.minF)} a ${u(r.maxF)}: no todos los lotes están iguales, y en el mapa se ven las zonas que se salen del resto. ` : `Dentro de la finca los valores son bastante parejos (de ${u(r.minF)} a ${u(r.maxF)}). `;
+  t += T.consejo(r.mediaFinca);
+  if (r.nubes > 0.1) t += ` Ojo: ${fmt(r.nubes * 100, 0)} % del círculo estaba bajo nubes en esta imagen (zonas sin color).`;
+  if ((Date.now() - new Date(r.fecha)) / 864e5 > 30) t += " La imagen tiene más de un mes porque las nubes no dejaron ver la finca antes, así que la situación puede haber cambiado.";
+  return t;
+}
+
+// Mapa de profundidad máxima: cuánta finca se cubre, con qué profundidad y hacia dónde se junta el agua
+function textoMapaAgua(M) {
+  const d = M.d, ha = (n) => (n * d.dx * d.dx) / 1e4, cortes = [0.03, 0.1, 0.3, 0.6], cuenta = [0, 0, 0, 0];
+  let fuera = 0, sx = 0, sy = 0, n10 = 0, tx = 0, ty = 0, nF = 0;
+  for (let c = 0; c < d.N; c++) {
+    if (d.enFinca[c]) { tx += c % d.nx; ty += Math.floor(c / d.nx); nF++; }
+    if (d.tipo2[c] !== 1) continue;
+    const p = M.hMax[c] - d.cauce[c];
+    if (p < cortes[0]) continue;
+    if (d.enFinca[c]) {
+      cuenta[cortes.filter((x) => p >= x).length - 1]++;
+      if (p >= 0.1) { sx += c % d.nx; sy += Math.floor(c / d.nx); n10++; }
+    } else if (d.dentro[c] && p >= 0.1) fuera++;
+  }
+  const total = cuenta.reduce((a, b) => a + b, 0), f2 = (v) => fmt(v, v < 10 ? 2 : 1);
+  const vecinos = fuera ? ` Fuera de la finca, dentro del círculo, se inundaron otras ${f2(ha(fuera))} ha con más de 10 cm: ${d.resumen.hayRio ? "son los bajos y las orillas del río" : "son los bajos de los terrenos vecinos"}, por donde también corre el agua.` : "";
+  if (!total) return `**Qué muestra el mapa.** El mapa pinta lo más alto que llegó el agua en algún momento de la simulación. Dentro de tu finca no aparece agua: en ningún momento se juntaron más de 3 cm, porque la tierra alcanzó a absorber la lluvia o el agua siguió de largo hacia terrenos más bajos.${vecinos}`;
+  const nombres = ["solo con charcos (3 a 10 cm)", "con 10 a 30 cm", "con 30 a 60 cm", "con más de 60 cm"];
+  const partes = cuenta.map((n, i) => [n, nombres[i]]).filter(([n]) => n).map(([n, txt]) => `${f2(ha(n))} ha ${txt}`);
+  let t = `**Qué muestra el mapa.** El mapa pinta lo más alto que llegó el agua en algún momento de la simulación; entre más oscuro el azul, más honda. Dentro de tu finca el agua llegó a cubrir unas **${f2(ha(total))} ha** (${fmt((100 * total) / Math.max(1, d.nFinca), 0)} % de la finca): ${listaY(partes)}. `;
+  if (n10 && nF) {   // ¿hacia qué lado de la finca se junta el agua de más de 10 cm?
+    const ex = sx / n10 - tx / nF, ey = ty / nF - sy / n10, lejos = Math.hypot(ex, ey) > Math.max(1.5, Math.sqrt(nF) * 0.15);
+    const rumbos = ["este", "noreste", "norte", "noroeste", "oeste", "suroeste", "sur", "sureste"];
+    t += lejos ? `El agua se junta sobre todo hacia el **${rumbos[Math.round(((Math.atan2(ey, ex) * 180) / Math.PI + 360) / 45) % 8]}** de la finca, que es su parte más baja. ` : "El agua se reparte en bajos de distintas partes de la finca. ";
+  }
+  t += `Las zonas de azul más oscuro son las primeras que conviene drenar y donde no se deben dejar animales, maquinaria ni insumos cuando se anuncian lluvias fuertes.${vecinos}`;
+  return t;
+}
+
+// Gráfico hora por hora: cuándo llovió, cuándo subió el agua y cuánto tardó en irse
+function textoGraficoAgua(M) {
+  const ll = Array.from(M.lluvia.slice(0, M.stats.length)), st = M.stats, R = M.resumen;
+  const hora = (k) => (M.inicio ? `el ${new Date(M.inicio + k * 3600e3).toLocaleString("es-CO", { weekday: "long", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/Bogota" })}` : `la hora ${k}`);
+  const cuando = (k) => (M.inicio ? hora(k) : `en ${hora(k)}`);
+  const conLluvia = ll.map((v, k) => (v > 0.05 ? k : -1)).filter((k) => k >= 0);
+  if (!conLluvia.length) return "**Qué muestra el gráfico.** En este escenario casi no llueve, así que no se forma agua sobre la finca.";
+  const kMax = ll.indexOf(Math.max(...ll)), total = ll.reduce((a, b) => a + b, 0);
+  let t = `**Qué muestra el gráfico.** Llueve ${M.esc.tipo === "pronostico" ? `en ${conLluvia.length} de las ${ll.length} horas del pronóstico, entre ${hora(conLluvia[0])} y ${hora(conLluvia.at(-1))}` : `desde ${hora(conLluvia[0])} hasta ${hora(conLluvia.at(-1))}`}, con ${fmt(total, 0)} mm en total; la hora más fuerte es ${hora(kMax)}, con ${fmt(ll[kMax])} mm (la barra celeste más larga). `;
+  if (R.haPico < 0.01) return t + "La zona azul de abajo casi no aparece: en ninguna hora hubo más de 10 cm de agua sobre la finca, porque la tierra alcanzó a absorber la lluvia o el agua escurrió hacia otros terrenos.";
+  // aguacero que alimentó el pico: la hora más lluviosa antes del pico
+  const kLl = ll.slice(0, R.pico + 1).reduce((a, v, k) => (v > ll[a] ? k : a), 0), atraso = R.pico - kLl;
+  t += `El agua en la finca llega a su punto más alto ${cuando(R.pico)}, con **${fmt(R.haPico, R.haPico < 10 ? 2 : 1)} ha bajo más de 10 cm de agua**${atraso > 0 ? `, ${atraso} hora${atraso > 1 ? "s" : ""} después del aguacero más fuerte que la antecede: es lo que tarda el agua en bajar de los terrenos vecinos y juntarse en los bajos` : ", casi al mismo tiempo que el aguacero más fuerte"}. `;
+  const k10 = st.findIndex((s, k) => k > R.pico && s.haFinca <= R.haPico * 0.1);
+  t += k10 > 0 ? `Después, el agua tarda unas **${k10 - R.pico} horas** en bajar a menos de la décima parte, a medida que se infiltra y escurre.` : `Al final de la simulación todavía quedan ${fmt(st.at(-1).haFinca, 2)} ha con agua: esos bajos drenan despacio y pueden quedar encharcados varios días.`;
+  return t;
 }
 
 // ===================== Imágenes =====================
@@ -355,9 +485,10 @@ function pdfReporte(R) {
     // Palabras: grupos de trozos sin espacio entre ellos (una palabra puede cambiar de negrita a normal, como «**35 mm**.»)
     const palabras = [];
     let pegar = false;
-    pdfTxt(t).split("**").forEach((parte, i) => parte.split(/(\s+)/).forEach((w) => {
+    // Espacio duro antes de % y °C para que el número no quede en una línea y la unidad en otra
+    pdfTxt(t).replace(/ (%|°C)/g, "\u00a0$1").split("**").forEach((parte, i) => parte.split(/([ \n\t]+)/).forEach((w) => {
       if (!w) return;
-      if (/^\s+$/.test(w)) { palabras.push([{ w: " ", b: false }]); pegar = false; return; }
+      if (/^[ \n\t]+$/.test(w)) { palabras.push([{ w: " ", b: false }]); pegar = false; return; }
       doc.setFont("helvetica", i % 2 ? "bold" : estilo);
       const f = { w, b: i % 2 === 1, fw: doc.getTextWidth(w) };
       if (pegar) palabras.at(-1).push(f); else palabras.push([f]);
