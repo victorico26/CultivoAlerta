@@ -23,6 +23,9 @@ async function climaFinca(punto) {
   });
   const dias = d.daily.time.map((t, i) => ({ dia: t, tmax: d.daily.temperature_2m_max[i], tmin: d.daily.temperature_2m_min[i], lluvia: d.daily.precipitation_sum[i] ?? 0,
     et0: d.daily.et0_fao_evapotranspiration[i] ?? 0, sueloMin: sueloMin.get(t) ?? null, pasado: t < hoy, esHoy: t === hoy }));
+  // Open-Meteo deja en null el último día del pronóstico cuando no alcanza a cubrir sus 24 horas en hora de Colombia:
+  // esos días del final se quitan para que las gráficas, las alertas y el reporte no los lean como 0 °C
+  while (dias.length && (dias.at(-1).tmax == null || dias.at(-1).tmin == null)) dias.pop();
   const pasados = dias.filter((x) => x.pasado), futuros = dias.filter((x) => !x.pasado);
   const lluvia30 = pasados.slice(-30).reduce((a, x) => a + x.lluvia, 0), et030 = pasados.slice(-30).reduce((a, x) => a + x.et0, 0);
   let secos = 0;

@@ -119,7 +119,9 @@ button.mini-btn { padding: 3px 8px; font-size: 11px; }
 .menu-sat-botones button { border: 1px solid var(--linea); background: #fff; color: var(--tinta-2); border-radius: 16px; padding: 5px 10px; cursor: pointer; font-weight: 600; font-size: 12px; }
 .menu-sat-botones button:hover { background: var(--verde-claro); }
 .menu-sat-botones button.activo { background: var(--verde); border-color: var(--verde); color: #fff; }
-.leyenda-sat { width: 300px; max-height: calc(100% - 190px); overflow-y: auto; line-height: 1.4; }
+.leyenda-sat { width: 300px; max-height: calc(100% - 190px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; line-height: 1.4; }
+.leyenda-sat::-webkit-scrollbar { width: 6px; }
+.leyenda-sat::-webkit-scrollbar-thumb { background: #c8d3cb; border-radius: 3px; }
 .sat-escena { margin-top: 6px; padding: 6px 8px; border-left: 3px solid var(--verde-2); background: var(--verde-claro); border-radius: 0 6px 6px 0; }
 .sat-escena span { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.3px; color: var(--tinta-2); }
 .sat-escena b { display: block; font-size: 13px; color: var(--verde); }
@@ -131,7 +133,7 @@ button.mini-btn { padding: 3px 8px; font-size: 11px; }
 .sat-clases { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 3px; }
 .sat-clases li { display: flex; align-items: center; gap: 6px; }
 .sat-clases i { width: 12px; height: 12px; border-radius: 3px; flex: none; border: 1px solid rgba(0,0,0,0.12); }
-.sat-clases span { margin-left: auto; color: var(--tinta-2); font-variant-numeric: tabular-nums; }
+.sat-clases span { white-space: nowrap; margin-left: auto; color: var(--tinta-2); font-variant-numeric: tabular-nums; }
 .leyenda-sat p { margin: 8px 0 0; color: var(--tinta); }
 .leyenda-sat .mini { margin-top: 6px; font-size: 11px; }
 .leyenda-sat .cargando { color: var(--tinta-2); margin-top: 6px; }

@@ -200,7 +200,8 @@ function graficoTemperatura(cont, dias) {
   const kh = dias.findIndex((d) => d.esHoy);
   if (kh >= 0) { el(s, "rect", { x: X(kh), y: m.t, width: W - m.r - X(kh), height: H - m.b - m.t, fill: "#f3f6f4" }); el(s, "text", { x: W - m.r - 2, y: m.t - 3, "text-anchor": "end" }, "pronóstico →"); }
   for (const [v, txt, col] of [[0, "helada 0 °C", "#2b7bba"], [3, "riesgo 3 °C", "#7fa9cf"]]) if (v >= y0 && v <= y1) { el(s, "line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: col, "stroke-dasharray": "4 3" }); el(s, "text", { x: W - m.r - 2, y: Y(v) - 3, "text-anchor": "end", fill: col }, txt); }
-  const banda = dias.map((d, i) => `${X(i)},${Y(d.tmax)}`).join(" ") + " " + dias.map((d, i) => `${X(i)},${Y(d.tmin)}`).reverse().join(" ");
+  const conDato = dias.map((d, i) => [d, i]).filter(([d]) => d.tmax != null && d.tmin != null);   // un día sin dato no baja la franja a 0
+  const banda = conDato.map(([d, i]) => `${X(i)},${Y(d.tmax)}`).join(" ") + " " + conDato.map(([d, i]) => `${X(i)},${Y(d.tmin)}`).reverse().join(" ");
   el(s, "polygon", { points: banda, fill: "#f2b705", "fill-opacity": 0.13 });
   const linea = (k, col, extra = {}) => el(s, "polyline", { points: dias.map((d, i) => (d[k] == null ? null : `${X(i)},${Y(d[k])}`)).filter(Boolean).join(" "), fill: "none", stroke: col, "stroke-width": 1.8, ...extra });
   linea("tmax", "#d0533f"); linea("tmin", "#2b7bba"); linea("sueloMin", "#7b5cc4", { "stroke-dasharray": "2 2", "stroke-width": 1.4 });
@@ -293,7 +294,7 @@ async function elegirCapaSat(clave) {
   const turno = ++satTurno;
   if (!clave || !circ) { ocultarCapaSat(); capaMaqueta(null); $("leyenda-sat").hidden = true; return; }
   const capa = CAPAS_SAT[clave], ley = $("leyenda-sat");
-  ley.hidden = false;
+  ley.hidden = false; ajustarLeyendaSat();
   const avance = (t) => { if (satTurno === turno) ley.innerHTML = `<b>${capa.titulo}</b><div class="cargando">${t}</div>`; };
   const previa = satCache.ck === claveSat() ? satCache[clave] : null;
   if (!previa?.listo) { ocultarCapaSat(); avance(previa ? "Cargando…" : "Preparando…"); }
@@ -303,6 +304,13 @@ async function elegirCapaSat(clave) {
   if (satTurno !== turno || !$("tab-vigor").classList.contains("activa")) return;
   mostrarCapaSat(r); pintarLeyendaSat(capa, r); capaMaqueta(r);
 }
+// La leyenda va abajo a la izquierda y no puede pasar por encima del menú de capas: su alto máximo es el espacio libre entre los dos
+function ajustarLeyendaSat() {
+  const menu = $("menu-sat"), ley = $("leyenda-sat"), alto = document.querySelector(".mapa-cont").clientHeight;
+  const arriba = menu.hidden ? 12 : menu.offsetTop + menu.offsetHeight + 8, abajo = parseFloat(getComputedStyle(ley).bottom) || 26;
+  ley.style.maxHeight = `${Math.max(90, alto - arriba - abajo)}px`;
+}
+window.addEventListener("resize", () => { if (!$("leyenda-sat").hidden) ajustarLeyendaSat(); });
 // Una capa del círculo, descargada una sola vez y compartida por el mapa, la maqueta y el reporte
 const claveSat = () => `${circ.centro.join()}|${circ.km}|${finca.properties.nombre}`;
 function obtenerCapaSat(clave, avance) {
