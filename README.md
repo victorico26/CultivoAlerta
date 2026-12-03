@@ -23,6 +23,7 @@ Prototipo funcional del trabajo final de TIG. Una sola finca registrada alimenta
 | `js/inundacion.js` | Relieve, grilla del modelo, escenarios de lluvia, resultados y dibujo del agua |
 | `js/clima.js` | Temperatura, heladas y balance hídrico (módulo 1) |
 | `js/app.js` | Mapa, registro de la finca, pestañas y gráficos |
+| `js/reporte.js` | Pestaña 4: reporte en lenguaje sencillo y descarga en PDF (jsPDF) |
 | `gee/cultivoalerta_vigor_temperatura.js` | NDVI, NDMI y temperatura de superficie en Google Earth Engine |
 
 ## Fuentes y créditos
