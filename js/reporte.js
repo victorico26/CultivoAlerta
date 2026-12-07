@@ -98,7 +98,7 @@ async function armarReporte() {
   // ---- 1. Finca ----
   const km2 = p.areaHa / 100;
   B.push({ t: "h2", texto: "1. Tu finca" },
-    { t: "p", texto: `La finca **${p.nombre}** tiene un área de **${fmt(p.areaHa, p.areaHa < 10 ? 2 : 1)} hectáreas** (${fmt(km2, km2 < 1 ? 3 : 2)} km²) y un lindero de ${fmt(p.perimKm, 2)} km. ${p.lotes > 1 ? `Está formada por ${p.lotes} lotes separados.` : "Es un solo lote."} Su centro está en la latitud ${fmt(circ.centro[1], 4)} y la longitud ${fmt(circ.centro[0], 4)}.` },
+    { t: "p", texto: `La finca **${p.nombre}** tiene un área de **${fmt(p.areaHa, p.areaHa < 10 ? 2 : 1)} hectáreas** (${fmt(km2, km2 < 1 ? 3 : 2)} km²) y un lindero de ${fmt(p.perimKm, 2)} km. ${p.lotes > 1 ? `Está formada por ${p.lotes} lotes separados.` : "Es un solo lote."} Su centro está en la latitud ${fmt(circ.centro[1], 4)} y la longitud ${fmt(circ.centro[0], 4)}${cl?.altitud != null ? `, a unos **${fmt(cl.altitud, 0)} m sobre el nivel del mar**${cl.piso ? ` (piso térmico ${cl.piso.nombre}, ${cl.piso.rango})` : ""}` : ""}.` },
     { t: "p", texto: `Para todos los análisis se usa un **círculo de ${fmt(circ.km, 2)} km de radio** alrededor de la finca, porque lo que pasa en los terrenos vecinos también la afecta: el agua que baja de las lomas cercanas llega a los bajos de la finca, y el clima de la zona es el mismo.` });
   if (base) B.push({ t: "mapa", img: await componerMapa(base), lado: [
     { color: "#f2b705", texto: "Lindero de la finca" }, { color: "#12a4c8", texto: "Círculo de análisis" },
@@ -192,7 +192,7 @@ async function armarReporte() {
 
   // ---- Fuentes ----
   B.push({ t: "h2", texto: "Fuentes y advertencias" },
-    { t: "p", texto: "**CultivoAlerta es una herramienta orientativa.** Sus resultados vienen de modelos y de imágenes de satélite, no de mediciones en la finca, y no son oficiales. Confirme siempre en campo y, ante una emergencia, siga las indicaciones de la UNGRD, el IDEAM y la CAR." },
+    { t: "p", texto: "**CultivoAlerta es una herramienta orientativa.** Sus resultados vienen de modelos y de imágenes de satélite, no de mediciones en la finca, y no son oficiales. Confirme siempre en campo y, ante una emergencia, siga las indicaciones de la UNGRD, el IDEAM, la corporación autónoma regional (CAR) de su zona y la alcaldía de su municipio." },
     { t: "nota", texto: "Clima: Open-Meteo (ERA5 y pronósticos). Imágenes: Sentinel-2 (Copernicus/ESA) y Landsat 8/9 (USGS/NASA) desde Microsoft Planetary Computer. Relieve: AWS Terrain Tiles (SRTM ~30 m). Mapa base: © OpenStreetMap, OpenFreeMap; imagen Esri World Imagery. El motor hidráulico, la grilla y los parámetros de suelo están adaptados, con permiso de la autora, del observatorio de Diamela Dego (github.com/diamedego/Mapa-de-riesgo-super-ni-o). Prototipo del trabajo final de TIG, Especialización en Análisis Espacial, Universidad Nacional de Colombia." });
   return { bloques: B, nombre: p.nombre, fecha: ahora };
 }
@@ -224,7 +224,7 @@ function textoTemperatura(cl) {
   if (pas.length) {
     const cal = masAlto(pas, "tmax"), fri = masBajo(pas, "tmin"), osc = promedio(pas.map((d) => d.tmax - d.tmin));
     const riesgo = pas.filter((d) => d.tmin <= 3 || (d.sueloMin != null && d.sueloMin <= 0)).length, helo = pas.filter((d) => d.tmin <= 0).length;
-    out.push(`**Lo que pasó en el último mes.** En los últimos ${pas.length} días, las tardes llegaron hasta **${fmt(cal.tmax)} °C** (el día más caliente fue el ${diaRep(cal.dia)}) y las madrugadas bajaron hasta **${fmt(fri.tmin)} °C** (el ${diaRep(fri.dia)}). Cada día, entre la madrugada y la tarde, la temperatura cambió en promedio ${fmt(osc)} grados: es la franja amarilla del gráfico, típica de la Sabana, con días templados y noches frías. `
+    out.push(`**Lo que pasó en el último mes.** En los últimos ${pas.length} días, las tardes llegaron hasta **${fmt(cal.tmax)} °C** (el día más caliente fue el ${diaRep(cal.dia)}) y las madrugadas bajaron hasta **${fmt(fri.tmin)} °C** (el ${diaRep(fri.dia)}). Cada día, entre la madrugada y la tarde, la temperatura cambió en promedio ${fmt(osc)} grados: es la franja amarilla del gráfico${cl.piso ? `. A la altura de la finca (clima ${cl.piso.nombre}, unos ${fmt(cl.altitud, 0)} m) lo común son ${cl.piso.franja}` : ""}. `
       + (riesgo ? `Hubo **${riesgo} noche${riesgo > 1 ? "s" : ""} con riesgo de helada** (el aire en 3 °C o menos o el suelo en 0 °C)${helo ? `, y en ${helo} de ellas el aire bajó de 0 °C` : ""}.` : "Ninguna noche llegó a riesgo de helada."));
   }
   if (fut.length) {
@@ -270,7 +270,7 @@ const SAT_TEXTOS = {
   ndmi: { dif: 0.05, rango: 0.25, mas: "sus plantas tienen más agua en las hojas que las del entorno", menos: "sus plantas tienen menos agua en las hojas que las del entorno",
     consejo: (v) => (v < -0.1 ? "Las plantas muestran sed: revise el riego, sobre todo en las zonas café." : v > 0.3 ? "Hay mucha humedad: si además vienen lluvias, revise que no se encharque." : "Las plantas tienen agua suficiente por ahora.") },
   temperatura: { dif: 1, rango: 5, mas: "su superficie está más caliente que el entorno (más suelo desnudo, techos o invernaderos, o menos agua)", menos: "su superficie está más fresca que el entorno, señal de más cobertura vegetal o más humedad",
-    consejo: (v) => (v >= 25 ? "Las partes calientes pierden agua más rápido: allí conviene regar temprano en la mañana y no dejar el suelo desnudo." : "Es una temperatura de superficie normal para la Sabana.") },
+    consejo: (v) => (v >= 25 ? "Las partes calientes pierden agua más rápido: allí conviene regar temprano en la mañana y no dejar el suelo desnudo." : "No es una temperatura de superficie alta: el suelo no está perdiendo agua por calor.") },
   lluvia: { dif: 5, rango: 15, mas: "", menos: "", consejo: () => "" },
 };
 function textoSatelite(k, capa, r) {
