@@ -363,7 +363,7 @@ async function pintarResumenSat() {
 }
 
 // ===================== Módulo 2: inundación =====================
-for (const [k, v] of Object.entries(TEXTURAS)) $("suelo").add(new Option(v.nombre + (k === "franco arcilloso" ? " (típico de la Sabana)" : ""), k));
+for (const [k, v] of Object.entries(TEXTURAS)) $("suelo").add(new Option(v.nombre + (k === "franco arcilloso" ? " (típico de la Sabana de Bogotá)" : ""), k));
 $("suelo").value = "franco arcilloso";
 document.querySelectorAll("input[name=esc]").forEach((r) => (r.onchange = () => {
   const v = document.querySelector("input[name=esc]:checked").value;
