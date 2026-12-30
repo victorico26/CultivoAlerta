@@ -11,6 +11,9 @@ const SAT_ALTA = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Ima
 const SAT_EOX = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg";   // respaldo: Sentinel-2 sin nubes (~10 m)
 const TESELA_VACIA = 3000;      // Esri devuelve una tesela «sin datos» de ~2,5 KB donde no tiene ese zoom
 const TERRON_ANILLOS = 16;
+const GIRO = (2 * Math.PI) / 40;   // rotación automática: una vuelta cada 40 s
+const ICONO_DETENER = '<svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><rect x="1.5" y="1" width="3" height="10" rx="1" fill="currentColor"/><rect x="7.5" y="1" width="3" height="10" rx="1" fill="currentColor"/></svg>';
+const ICONO_GIRAR = '<svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const limitar = (v, a, b) => Math.min(b, Math.max(a, v));
 
 let cargaThree = null, maqueta = null;
@@ -112,7 +115,10 @@ async function crearMaqueta(d, cont, finca, avance = () => {}) {
 
   const capa = document.createElement("div");
   capa.className = "maqueta";
-  capa.innerHTML = `<div class="maqueta-relieve"><span>Relieve</span><button class="chip" data-ex="1">× 1</button><button class="chip" data-ex="3">× 3</button><button class="chip" data-ex="6">× 6</button></div>
+  capa.innerHTML = `<div class="maqueta-controles">
+      <button class="maqueta-giro" type="button"></button>
+      <div class="maqueta-relieve"><span>Relieve</span><div class="maqueta-ex"><button data-ex="1">× 1</button><button data-ex="3">× 3</button><button data-ex="6">× 6</button></div></div>
+    </div>
     <p class="maqueta-ayuda">Arrastra para girar · rueda o pellizco para acercar</p>
     <p class="maqueta-credito">Maqueta adaptada, con permiso, del observatorio de <a href="https://github.com/diamedego/Mapa-de-riesgo-super-ni-o" target="_blank" rel="noopener">Diamela Dego</a> · Imagen: Esri World Imagery</p>`;
   cont.appendChild(capa);
@@ -175,7 +181,7 @@ async function crearMaqueta(d, cont, finca, avance = () => {}) {
   for (const i of pix) { hMin = Math.min(hMin, d.zFino[i]); hMax = Math.max(hMax, d.zFino[i]); }
 
   const M = { d, capa, ren, escena, cam, geo, pared, sombra, tex, textura, sat, lindero, pix, borde, terron, R: R * m, x0, y0, bw, bh, S, hMin, hMax,
-    ex: 3, azimut: 0.6, elevacion: 0.42, distancia: 0.8, dibujar: 0, prof: null, agua: null, capaExtra: null };
+    ex: 3, azimut: 0.6, elevacion: 0.42, distancia: 0.8, dibujar: 0, girando: !matchMedia("(prefers-reduced-motion: reduce)").matches, tomada: false, cuadroAnt: 0, prof: null, agua: null, capaExtra: null };
 
   // Norte, sur, este y oeste alrededor del círculo (el norte es −z y el este +x, como en la imagen)
   const card = new THREE.Group(); escena.add(card); M.cardinales = card;
@@ -197,7 +203,7 @@ async function crearMaqueta(d, cont, finca, avance = () => {}) {
   // Cámara orbital: arrastrar gira, rueda o pellizco acercan
   const lienzo = ren.domElement, toques = new Map();
   let previo = null;
-  lienzo.addEventListener("pointerdown", (e) => { lienzo.setPointerCapture(e.pointerId); toques.set(e.pointerId, [e.clientX, e.clientY]); previo = null; });
+  lienzo.addEventListener("pointerdown", (e) => { lienzo.setPointerCapture(e.pointerId); toques.set(e.pointerId, [e.clientX, e.clientY]); previo = null; M.tomada = true; });
   lienzo.addEventListener("pointermove", (e) => {
     if (!toques.has(e.pointerId)) return;
     const ant = toques.get(e.pointerId);
@@ -210,7 +216,7 @@ async function crearMaqueta(d, cont, finca, avance = () => {}) {
     }
     cuadroMaqueta();
   });
-  const soltar = (e) => { toques.delete(e.pointerId); previo = null; };
+  const soltar = (e) => { toques.delete(e.pointerId); previo = null; M.tomada = toques.size > 0; };
   lienzo.addEventListener("pointerup", soltar); lienzo.addEventListener("pointercancel", soltar);
   lienzo.addEventListener("wheel", (e) => { e.preventDefault(); M.distancia = limitar(M.distancia * Math.exp(e.deltaY * 0.001), 0.3, 2.5); cuadroMaqueta(); }, { passive: false });
   M.redimensionar = () => {
@@ -223,6 +229,11 @@ async function crearMaqueta(d, cont, finca, avance = () => {}) {
   M.observador.observe(capa);
   capa.querySelectorAll("[data-ex]").forEach((b) => (b.onclick = () => { M.ex = +b.dataset.ex; marcarRelieve(M); alturasMaqueta(M); cuadroMaqueta(); }));
   marcarRelieve(M);
+  vidrioDeslizante(capa.querySelector(".maqueta-ex"));
+  const giro = capa.querySelector(".maqueta-giro");
+  const marcarGiro = () => { giro.innerHTML = M.girando ? `${ICONO_DETENER} Detener` : `${ICONO_GIRAR} Girar`; giro.title = giro.ariaLabel = M.girando ? "Detener la rotación" : "Girar la maqueta"; };
+  giro.onclick = () => { M.girando = !M.girando; marcarGiro(); cuadroMaqueta(); };
+  marcarGiro();
   maqueta = M;
   return M;
 }
@@ -301,13 +312,18 @@ function ayudaMaqueta(txt) { maqueta?.capa.querySelector(".maqueta-ayuda") && (m
 function cuadroMaqueta() {
   const M = maqueta;
   if (!M || M.dibujar) return;
-  M.dibujar = requestAnimationFrame(() => {
+  M.dibujar = requestAnimationFrame((t) => {
     M.dibujar = 0;
+    // Rotación automática: espera mientras la persona tiene agarrada la maqueta y no gasta equipo detrás del reporte
+    const gira = M.girando && $("reporte-hoja").hidden;
+    if (gira && !M.tomada) M.azimut += GIRO * Math.min(0.05, (t - M.cuadroAnt) / 1000);
+    M.cuadroAnt = t;
     const fovV = (M.cam.fov * Math.PI) / 180, fovH = 2 * Math.atan(Math.tan(fovV / 2) * M.cam.aspect);
     const dist = ((M.R * 1.38) / Math.sin(Math.min(fovV, fovH) / 2)) * M.distancia, bajar = (M.terron?.prof ?? 0) * 0.32, ce = Math.cos(M.elevacion);
     M.cam.position.set(Math.sin(M.azimut) * ce * dist, Math.sin(M.elevacion) * dist + (M.fondo ?? 0) * 0.3 - bajar, Math.cos(M.azimut) * ce * dist);
     M.cam.lookAt(0, ((M.fondo ?? 0) + (M.alto ?? 0)) * 0.3 - bajar, 0);
     M.ren.render(M.escena, M.cam);
+    if (gira) cuadroMaqueta();
   });
 }
 
